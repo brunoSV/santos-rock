@@ -38,6 +38,8 @@ input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
 .op span:hover{border-color:var(--luz)}
 .op input:checked+span{background:var(--luz);border-color:var(--luz);color:var(--noche);font-weight:700}
 .op input:focus-visible+span{outline:3px solid var(--claro);outline-offset:2px}
+#porque{padding-top:24px}
+#porque label{font-weight:600;font-size:18px}
 .lista{display:grid;gap:8px;padding-top:18px}
 .lista span{justify-content:flex-start;padding:0 18px}
 .aspecto{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,290px);gap:8px 20px;align-items:center;padding:11px 0}
@@ -103,6 +105,11 @@ button:disabled{opacity:.65;cursor:wait}
     <legend>1. ¿Qué tan satisfecho quedó con su experiencia general en Santos Rock?</legend>
     <div class="lista" id="satisfaccion"></div>
     <p class="error" id="e1" hidden>Elija una opción para continuar.</p>
+    <div id="porque" hidden>
+      <label for="motivo">¿Qué fue lo que le impidió quedar satisfecho?</label>
+      <p class="ayuda">Opcional.</p>
+      <textarea id="motivo" maxlength="2000"></textarea>
+    </div>
   </fieldset>
 
   <fieldset id="q2" aria-describedby="a2 e2">
@@ -120,7 +127,7 @@ button:disabled{opacity:.65;cursor:wait}
 
   <fieldset>
     <legend>4. ¿Cuáles bandas le gustaría ver en la próxima edición de Santos Rock?</legend>
-    <p class="ayuda">Opcional. Puede mencionar hasta cinco bandas, ya sean de la Zona de Los Santos, nacionales o internacionales.</p>
+    <p class="ayuda">Opcional. Puede mencionar hasta cinco bandas, ya sean de la Zona de Los Santos o nacionales.</p>
     <div class="lista" id="bandas"></div>
   </fieldset>
 
@@ -151,13 +158,14 @@ button:disabled{opacity:.65;cursor:wait}
 const DESTINO = '';
 
 const $ = id => document.getElementById(id);
-const SATISFACCION = ['Muy satisfecho', 'Satisfecho', 'Ni satisfecho ni insatisfecho', 'Insatisfecho', 'Muy insatisfecho'];
+const SATISFACCION = ['Muy satisfecho', 'Poco satisfecho'];
 const ASPECTOS = {
   sonido: 'Calidad del sonido',
   bandas: 'Variedad y selección de bandas',
   organizacion: 'Organización y logística',
   horarios: 'Duración y horarios',
   instalaciones: 'Instalaciones y comodidad',
+  comidas: 'Comidas del festival',
   ambiente: 'Ambiente del festival',
   precio: 'Relación precio-experiencia'
 };
@@ -196,6 +204,9 @@ function revisar() {
   }
   return !primero;
 }
+// La pregunta del motivo solo se muestra a quien marca "Poco satisfecho".
+$('satisfaccion').addEventListener('change', () => { $('porque').hidden = elegido('satisfaccion') !== 'Poco satisfecho'; });
+
 let intentado = false;
 f.addEventListener('change', () => {
   if (!intentado) return;
@@ -217,6 +228,7 @@ f.addEventListener('submit', async e => {
   const datos = {
     id, sitio: $('sitio').value,
     satisfaccion: elegido('satisfaccion'),
+    motivo: elegido('satisfaccion') === 'Poco satisfecho' ? $('motivo').value.trim() : '',
     aspectos: Object.fromEntries(Object.keys(ASPECTOS).map(k => [k, Number(elegido(k))])),
     comentario: $('comentario').value.trim(),
     bandas: rango(1, 5).map(n => $('banda' + n).value.trim()).filter(Boolean),

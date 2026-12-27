@@ -4,20 +4,25 @@
  * No guarda correo, nombre ni dirección IP.
  * @OnlyCurrentDoc Limita el permiso a esta hoja, no a todo el Drive.
  */
-const SATISFACCION = ['Muy satisfecho', 'Satisfecho', 'Ni satisfecho ni insatisfecho', 'Insatisfecho', 'Muy insatisfecho'];
+const SATISFACCION = ['Muy satisfecho', 'Poco satisfecho'];
 const ASPECTOS = [
   ['sonido', 'Calidad del sonido'],
   ['bandas', 'Variedad y selección de bandas'],
   ['organizacion', 'Organización y logística'],
   ['horarios', 'Duración y horarios'],
   ['instalaciones', 'Instalaciones y comodidad'],
+  ['comidas', 'Comidas del festival'],
   ['ambiente', 'Ambiente del festival'],
   ['precio', 'Relación precio-experiencia']
 ];
-const ENCABEZADOS = ['Fecha', 'Satisfacción general']
+const ENCABEZADOS = ['Fecha', 'Satisfacción general', 'Qué le impidió quedar satisfecho']
   .concat(ASPECTOS.map(a => a[1]))
   .concat(['Lo que más disfrutó y qué mejorar', 'Banda 1', 'Banda 2', 'Banda 3', 'Banda 4', 'Banda 5', 'Recomendaría (0 a 10)', 'ID']);
 const COL_ID = ENCABEZADOS.length;
+const COL_MOTIVO = 3;
+const COL_ASPECTOS = 4;
+const COL_COMENTARIO = COL_ASPECTOS + ASPECTOS.length;
+const COL_BANDAS = COL_COMENTARIO + 1;
 
 /** Ejecútela una vez desde el editor para dar permiso y crear las pestañas. */
 function preparar() {
@@ -72,7 +77,8 @@ function fila_(d, id) {
   const notas = ASPECTOS.map(a => entero_(d.aspectos[a[0]], 1, 5));
   const bandas = (Array.isArray(d.bandas) ? d.bandas : []).slice(0, 5).map(b => texto_(b, 100));
   while (bandas.length < 5) bandas.push('');
-  return [new Date(), d.satisfaccion].concat(notas, [texto_(d.comentario, 2000)], bandas, [entero_(d.nps, 0, 10), id]);
+  const motivo = d.satisfaccion === 'Poco satisfecho' ? texto_(d.motivo, 2000) : '';
+  return [new Date(), d.satisfaccion, motivo].concat(notas, [texto_(d.comentario, 2000)], bandas, [entero_(d.nps, 0, 10), id]);
 }
 
 function entero_(v, min, max) {
@@ -90,12 +96,18 @@ function hojaRespuestas_() {
   const libro = SpreadsheetApp.getActiveSpreadsheet();
   let hoja = libro.getSheetByName('Respuestas');
   if (!hoja) hoja = libro.insertSheet('Respuestas', 0);
-  if (hoja.getLastRow() === 0) {
+  const ultima = hoja.getLastRow();
+  // Sin respuestas todavía, los encabezados se rehacen si cambiaron las preguntas.
+  const distintos = ultima === 1 && hoja.getRange(1, 1, 1, hoja.getLastColumn()).getValues()[0].join('|') !== ENCABEZADOS.join('|');
+  if (ultima === 0 || distintos) {
+    hoja.clear();
+    hoja.showColumns(1, hoja.getMaxColumns());
     hoja.appendRow(ENCABEZADOS);
     hoja.getRange(1, 1, 1, COL_ID).setFontWeight('bold').setBackground('#173a2e').setFontColor('#fcee21').setWrap(true);
     hoja.setFrozenRows(1);
     // Texto plano: así una banda llamada "311" o "1975" no se convierte en número o fecha.
-    hoja.getRange(2, 10, hoja.getMaxRows() - 1, 6).setNumberFormat('@');
+    hoja.getRange(2, COL_MOTIVO, hoja.getMaxRows() - 1, 1).setNumberFormat('@');
+    hoja.getRange(2, COL_COMENTARIO, hoja.getMaxRows() - 1, 6).setNumberFormat('@');
     hoja.hideColumns(COL_ID);
   }
   return hoja;
@@ -125,7 +137,7 @@ function actualizarResumen() {
 
   filas.push(['', '', ''], ['Aspecto', 'Promedio (1 a 5)', '']);
   ASPECTOS.forEach((a, i) => {
-    const suma = datos.reduce((t, r) => t + Number(r[2 + i]), 0);
+    const suma = datos.reduce((t, r) => t + Number(r[COL_ASPECTOS - 1 + i]), 0);
     filas.push([a[1], total ? Math.round((suma / total) * 100) / 100 : '', '']);
   });
 
@@ -133,7 +145,7 @@ function actualizarResumen() {
   const votos = {};
   datos.forEach(r => {
     const vistas = {};
-    r.slice(10, 15).forEach(b => {
+    r.slice(COL_BANDAS - 1, COL_BANDAS + 4).forEach(b => {
       const nombre = String(b).trim();
       const clave = 'b:' + nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
       if (!nombre || vistas[clave]) return;
