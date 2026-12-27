@@ -2,6 +2,7 @@
  * Santos Rock: guarda las respuestas de la página web en esta hoja de cálculo.
  * Va en la hoja de respuestas: Extensiones > Apps Script.
  * No guarda correo, nombre ni dirección IP.
+ * @OnlyCurrentDoc Limita el permiso a esta hoja, no a todo el Drive.
  */
 const SATISFACCION = ['Muy satisfecho', 'Satisfecho', 'Ni satisfecho ni insatisfecho', 'Insatisfecho', 'Muy insatisfecho'];
 const ASPECTOS = [
